@@ -2,11 +2,15 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="refresh" content="0; url=./site/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skill 收藏库</title>
-<meta name="description" content="Agent Skill 收藏库入口">
+<meta http-equiv="refresh" content="0; url=site/index.html">
+<script>
+// 在仓库根域名下，真实页面在 ./site/；直接打开的独立站点则留在原地
+if (location.pathname.endsWith('/docs/')) location.replace('./site/index.html');
+</script>
 </head>
 <body>
-<p><a href="./site/">打开 Skill 收藏库</a></p>
+<p><a href="site/index.html">打开 Skill 收藏库</a></p>
 </body>
 </html>
