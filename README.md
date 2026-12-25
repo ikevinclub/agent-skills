@@ -11,7 +11,7 @@
 ## 目录
 
 ```text
-site/             静态页面（两个环境共用同一份），页面间不共享数据源时各自读取同目录 skills.json
+docs/site/        静态页面（两个环境共用同一份），GitHub Pages 直接从这里发布
   index.html      列表页（Vue 3 + Element Plus）
   skill.html      详情页（?id=hallmark）
   share.html      内网上传页（GitHub 版自动降级为提示）
@@ -24,7 +24,7 @@ docs/             内网与 GitHub 的差异、部署说明
 ## 本地预览
 
 ```bash
-cd site && python -m http.server 8080
+cd docs/site && python -m http.server 8080
 ```
 
 然后打开 http://localhost:8080/ 。页面通过 `fetch` 读数据，必须用 HTTP 服务打开，直接双击 HTML 不行。
@@ -62,7 +62,7 @@ cd site && python -m http.server 8080
 | 上传分享 | 隐藏 | 有 |
 | 数据来源 | 本仓库 `skills.json` | 同一份，可加内网 raw 地址 |
 
-内网版在 `site/` 同目录放一份 `__CONFIG__.json` 即可打开上传入口：
+内网版在 `docs/site/` 同目录放一份 `__CONFIG__.json` 即可打开上传入口：
 
 ```json
 { "apiBase": "http://192.168.0.110:7800", "rawBase": "https://cdn.jsdelivr.net/gh/ikevinclub/agent-skills@main" }
@@ -72,8 +72,8 @@ cd site && python -m http.server 8080
 
 ## 部署
 
-- **GitHub**：仓库 Settings → Pages，来源选 `Deploy from a branch` → `main` → `/site`。自动部署的工作流放在 `docs/pages.yml`，需要 token 带 `workflow` scope 时才放进 `.github/workflows/`。
-- **内网**：把 `site/` 整个目录传到内网静态服务器，再放一份 `__CONFIG__.json`。
+- **GitHub**：仓库 Settings → Pages，来源选 `Deploy from a branch` → `main` → `/docs`，Pages 会发布 `docs/site/`，访问 https://ikevinclub.github.io/agent-skills/ （入口页会跳到 `/site/`）。自动部署的工作流放在 `docs/pages.yml`，需要 token 带 `workflow` scope 时才放进 `.github/workflows/`。
+- **内网**：把 `docs/site/` 整个目录传到内网静态服务器，再放一份 `__CONFIG__.json`。
 
 ## README 兜底
 
