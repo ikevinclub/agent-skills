@@ -73,5 +73,5 @@ Content-Type: application/json
 
 1. 在内网仓库建一个同源服务或在 nginx 里加反代，实现 `POST /api/skills/submit`（需要 GitLab 的 Project Access Token，权限开到 `api`）。
 2. 把 `site/` 上传到内网服务器，`__CONFIG__.json` 放站点根目录。
-3. GitHub 仓库打开 Pages（仓库 Settings → Pages，来源选 `Deploy from a branch` → `main` → 目录选 `/docs`，实际访问 `https://ikevinclub.github.io/agent-skills/site/`）。GitHub Pages 分支发布只允许根目录或 `/docs`，所以站点放在 `docs/site/`。工作流在第一次推送时被 GitHub 拒绝（GitHub OAuth token 没有 `workflow` scope，任何 `.github/workflows/` 下的文件都会触发这个报错），所以工作流文件先放在这里，改名放到 `.github/workflows/pages.yml` 需要给 token 补 `workflow` 权限或者用 `gh` 手动提交。Pages 上线后 public 仓库直接可访问 `https://ikevinclub.github.io/agent-skills/`。
+3. GitHub 仓库打开 Pages（仓库 Settings → Pages，来源选 `Deploy from a branch` → `main` → 目录选 `/docs`，Pages 会用 `docs/` 作为根，站点实际地址是 `https://ikevinclub.github.io/agent-skills/site/`）。GitHub Pages 分支发布只允许根目录或 `/docs`，所以站点放在 `docs/site/`。工作流在第一次推送时被 GitHub 拒绝（GitHub OAuth token 没有 `workflow` scope，任何 `.github/workflows/` 下的文件都会触发这个报错），所以工作流文件先放在这里，改名放到 `.github/workflows/pages.yml` 需要给 token 补 `workflow` 权限或者用 `gh` 手动提交。Pages 上线后 public 仓库直接可访问 `https://ikevinclub.github.io/agent-skills/`。
 4. 第一次推送前把 `skills.json` 里 `author`、`repo` 检查一遍，示例条目按需保留或删掉。

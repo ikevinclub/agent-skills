@@ -72,7 +72,7 @@ cd docs/site && python -m http.server 8080
 
 ## 部署
 
-- **GitHub**：仓库 Settings → Pages，来源选 `Deploy from a branch` → `main` → `/docs`，Pages 会发布 `docs/site/`，访问 https://ikevinclub.github.io/agent-skills/ （入口页会跳到 `/site/`）。自动部署的工作流放在 `docs/pages.yml`，需要 token 带 `workflow` scope 时才放进 `.github/workflows/`。
+- **GitHub**：仓库 Settings → Pages，来源选 `Deploy from a branch` → `main` → `/docs`，Pages 会发布 `docs/site/`，访问 https://ikevinclub.github.io/agent-skills/site/ 。自动部署的工作流放在 `docs/pages.yml`，需要 token 带 `workflow` scope 时才放进 `.github/workflows/`。
 - **内网**：把 `docs/site/` 整个目录传到内网静态服务器，再放一份 `__CONFIG__.json`。
 
 ## README 兜底
