@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skill 收藏库</title>
+<meta name="description" content="代码编程、UI 设计、文档撰写三类 Agent Skill 的收藏列表，点开看安装方式、原仓库和 README。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@200..500&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到内容</a>
+
+<header class="topbar">
+  <div class="container topbar__in">
+    <a class="brand" href="index.html"><b>Skill 收藏库</b><span>Agent Skills</span></a>
+    <nav class="topbar__nav" aria-label="主导航">
+      <a class="toplink" href="index.html" aria-current="page">列表</a>
+      <a class="btn btn--sm" href="share.html" data-share-btn hidden>分享一个</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="container">
+    <form class="controls" role="search" onsubmit="return false">
+      <div class="search">
+        <label class="visually-hidden" for="q">搜索 Skill</label>
+        <div class="search__wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+          <input class="input" id="q" name="q" type="search" autocomplete="off" placeholder="按名称、描述或标签找">
+        </div>
+      </div>
+      <fieldset class="seg" id="cats" aria-label="按分类筛选"></fieldset>
+      <label class="visually-hidden" for="sort">排序方式</label>
+      <select class="select select--sort" id="sort">
+        <option value="new">最新加入</option>
+        <option value="old">最早加入</option>
+        <option value="name">按名称</option>
+      </select>
+    </form>
+
+    <p class="summary" id="summary" aria-live="polite"></p>
+    <div class="loading" id="loading" role="status" aria-label="加载中"><span></span><span></span><span></span></div>
+    <div class="error-box" id="error" role="alert"></div>
+    <ul class="skills" id="list"></ul>
+    <div class="empty" id="empty">
+      <h2>没有匹配的 Skill</h2>
+      <p id="empty-hint">换个关键词，或者切回全部分类试试。</p>
+      <button class="btn btn--line" type="button" id="reset">清空筛选</button>
+    </div>
+    <nav class="pager" id="pager" aria-label="分页"></nav>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="container foot__in">
+    <span>数据来自仓库里的 skills.json。</span>
+    <span id="foot-extra"></span>
+  </div>
+</footer>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

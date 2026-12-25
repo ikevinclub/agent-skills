@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>分享一个 Skill · Skill 收藏库</title>
+<meta name="description" content="把好用的 Agent Skill 分享给同事：填名称、分类、安装方式和原仓库，提交后生成合并请求。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@200..500&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到内容</a>
+
+<header class="topbar">
+  <div class="container topbar__in">
+    <a class="brand" href="index.html"><b>Skill 收藏库</b><span>Agent Skills</span></a>
+    <nav class="topbar__nav" aria-label="主导航">
+      <a class="toplink" href="index.html">列表</a>
+      <a class="toplink" href="share.html" aria-current="page">分享一个</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="container">
+    <!-- 内网版：表单 -->
+    <section id="form-view">
+      <p class="crumb"><a href="index.html">列表</a> / 分享一个</p>
+      <div class="detail">
+        <div class="detail__main">
+          <h1 class="detail__title">把你觉得好用的<br>Skill 分享给同事</h1>
+          <p class="detail__desc">填完提交后会生成一个合并请求，管理员点一下合并，列表里就多一个。安装方式可以写一条命令，也可以写一段说明。</p>
+        </div>
+        <aside class="detail__side">
+          <section class="panel">
+            <h2>提交后会怎样</h2>
+            <p>系统在仓库里新建分支，写入 skills/编号/README.md 和 skills.json 的条目，再开一条合并请求。不会直接改主干，可以放心填。</p>
+          </section>
+        </aside>
+      </div>
+
+      <form id="share-form" class="panel" style="margin-bottom: var(--space-2xl)" novalidate>
+        <div class="formgrid">
+          <div class="field">
+            <label class="field__label" for="f-name">名称<span class="req">必填</span></label>
+            <input class="input" id="f-name" name="name" type="text" required maxlength="60" placeholder="例如 hallmark" autocomplete="off">
+            <p class="field__help" id="h-name"></p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="f-id">编号（用于网址和目录）<span class="req">必填</span></label>
+            <input class="input" id="f-id" name="id" type="text" required maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="例如 hallmark" autocomplete="off">
+            <p class="field__help" id="h-id">小写字母、数字和短横线。</p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="f-cat">分类<span class="req">必填</span></label>
+            <select class="select" id="f-cat" name="category" required>
+              <option value="">选一个</option>
+              <option value="coding">代码编程</option>
+              <option value="ui">UI 设计</option>
+              <option value="doc">文档撰写</option>
+            </select>
+            <p class="field__help" id="h-cat"></p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="f-repo">原仓库地址<span class="req">必填</span></label>
+            <input class="input" id="f-repo" name="repo" type="url" required placeholder="https://github.com/owner/name" autocomplete="off">
+            <p class="field__help" id="h-repo"></p>
+          </div>
+          <div class="field full">
+            <label class="field__label" for="f-desc">一句话介绍<span class="req">必填</span></label>
+            <input class="input" id="f-desc" name="description" type="text" required maxlength="120" placeholder="它解决什么问题，适合谁用">
+            <p class="field__help" id="h-desc"></p>
+          </div>
+          <div class="field full">
+            <label class="field__label" for="f-install">安装方式<span class="req">必填</span></label>
+            <textarea class="textarea" id="f-install" name="install" rows="3" required placeholder="例如：npx skills add owner/name 或 git clone 到 ~/.workbuddy/skills"></textarea>
+            <p class="field__help" id="h-install">会原样显示在详情页的安装方式里。</p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="f-tags">标签</label>
+            <input class="input" id="f-tags" name="tags" type="text" placeholder="用逗号分隔，例如 设计,前端">
+            <p class="field__help" id="h-tags"></p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="f-author">分享者</label>
+            <input class="input" id="f-author" name="author" type="text" maxlength="30" placeholder="你的名字或花名">
+            <p class="field__help" id="h-author"></p>
+          </div>
+          <div class="field full">
+            <label class="field__label" for="f-readme">README（可选）</label>
+            <textarea class="textarea" id="f-readme" name="readme" rows="6" placeholder="不填的话详情页会去原仓库找 README.md。内网请直接贴过来，外面抓不到也没关系。"></textarea>
+            <p class="field__help" id="h-readme">支持 Markdown。</p>
+          </div>
+        </div>
+        <div class="formgrid__actions">
+          <button class="btn" type="submit" id="submit-btn">提交合并请求</button>
+          <a class="btn btn--line" href="index.html">先看看列表</a>
+        </div>
+        <div class="share-notice" id="notice" role="status"></div>
+      </form>
+    </section>
+
+    <!-- 提交成功 -->
+    <section class="share-success" id="success-view" aria-live="polite">
+      <h1>已经提交</h1>
+      <p class="lead" id="success-text"></p>
+      <div class="formgrid__actions">
+        <a class="btn" href="index.html">回列表</a>
+        <button class="btn btn--line" type="button" id="again-btn">再分享一个</button>
+      </div>
+    </section>
+
+    <!-- GitHub 版提示 -->
+    <section class="missing" id="static-view" hidden>
+      <h1>列表版没有上传入口</h1>
+      <p>这是托管在 GitHub 的纯列表版本。想贡献一个 Skill，请到仓库提交合并请求，或者在内网版顶部的分享入口上传。</p>
+      <a class="btn btn--line" href="index.html">回列表</a>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="container foot__in">
+    <span>提交后由管理员合并。</span>
+    <span>Skill 收藏库</span>
+  </div>
+</footer>
+
+<script type="module" src="js/share.js"></script>
+</body>
+</html>

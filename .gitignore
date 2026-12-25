@@ -1,0 +1,5 @@
+# 内网配置不进公开仓库
+site/__CONFIG__.json
+node_modules/
+.DS_Store
+Thumbs.db

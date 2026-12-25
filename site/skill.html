@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skill 详情</title>
+<meta name="description" content="Agent Skill 详情：安装方式、原仓库地址和 README。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@200..500&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到内容</a>
+
+<header class="topbar">
+  <div class="container topbar__in">
+    <a class="brand" href="index.html"><b>Skill 收藏库</b><span>Agent Skills</span></a>
+    <nav class="topbar__nav" aria-label="主导航">
+      <a class="toplink" href="index.html">列表</a>
+      <a class="btn btn--sm" href="share.html" data-share-btn hidden>分享一个</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="container">
+    <p class="crumb"><a href="index.html">列表</a> / <span id="crumb-cat">详情</span></p>
+    <div class="loading" id="loading" role="status" aria-label="加载中"><span></span><span></span><span></span></div>
+    <div id="view"></div>
+    <div class="missing" id="missing" hidden>
+      <h1>找不到这个 Skill</h1>
+      <p>链接里的名字不在 skills.json 中，可能已经被改名或移除。</p>
+      <a class="btn btn--line" href="index.html">回列表</a>
+    </div>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="container foot__in">
+    <span>README 版权归原作者所有。</span>
+    <span>Skill 收藏库</span>
+  </div>
+</footer>
+
+<script type="module" src="js/detail.js"></script>
+</body>
+</html>
