@@ -1,5 +1,7 @@
 # 内网配置不进公开仓库
 site/__CONFIG__.json
+site/skills.json
+shots/
 node_modules/
 .DS_Store
 Thumbs.db

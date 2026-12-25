@@ -4,16 +4,21 @@
 
 - 列表页：按分类筛选、搜索、排序、分页
 - 详情页：安装方式（一键复制）、原仓库地址、README
-- 内网版：同事可以直接上传分享，提交后生成合并请求
+- 内网版：同事可以直接上传分享，支持上传 Skill 压缩包（zip），提交后生成合并请求
 - GitHub 版：纯列表，只读，托管在 GitHub Pages
+- 页面组件统一使用 Vue 3 + Element Plus，主题沿用 Hallmark 的 Vantage 深色风格
 
 ## 目录
 
 ```text
-site/           静态页面（两个环境共用同一份）
-skills.json     技能清单，每条包含名称、分类、介绍、安装方式、原仓库、README 备份
-scripts/        README 抓取脚本
-docs/           内网与 GitHub 的差异、部署说明
+site/             静态页面（两个环境共用同一份），页面间不共享数据源时各自读取同目录 skills.json
+  index.html      列表页（Vue 3 + Element Plus）
+  skill.html      详情页（?id=hallmark）
+  share.html      内网上传页（GitHub 版自动降级为提示）
+  css/ js/
+skills.json       技能清单，每条包含名称、分类、介绍、安装方式、原仓库、README 备份
+scripts/          README 抓取脚本、页面验证脚本
+docs/             内网与 GitHub 的差异、部署说明
 ```
 
 ## 本地预览
@@ -46,7 +51,7 @@ cd site && python -m http.server 8080
 - `id` 只用小写字母、数字和短横线，详情页地址是 `skill.html?id=<id>`。
 - `category` 只能是 `coding`、`ui`、`doc`。
 - `repo` 留空时详情页显示「作者没有提供原仓库地址」。
-- 内网版可以直接在页面上填表上传，不用手改 JSON。
+- 内网版可以直接在页面上填表上传，不用手改 JSON；上传页支持附加一个 Skill 压缩包（zip），压缩包会存到 `skills/<id>/` 下，根目录的 `README.md` 会直接作为详情页说明。
 
 ## 三个环境的差别
 
@@ -67,7 +72,7 @@ cd site && python -m http.server 8080
 
 ## 部署
 
-- **GitHub**：推送到 `main` 后，`.github/workflows/pages.yml` 会把 `site/` 发布到 GitHub Pages。
+- **GitHub**：仓库 Settings → Pages，来源选 `Deploy from a branch` → `main` → `/site`。自动部署的工作流放在 `docs/pages.yml`，需要 token 带 `workflow` scope 时才放进 `.github/workflows/`。
 - **内网**：把 `site/` 整个目录传到内网静态服务器，再放一份 `__CONFIG__.json`。
 
 ## README 兜底

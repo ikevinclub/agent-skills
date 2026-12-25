@@ -1,4 +1,5 @@
-import { loadSkills, getConfig, isIntranet, escapeHtml as esc, fmtDate } from './store.js';
+// 列表页：Vue 3 + Element Plus，数据仍来自 skills.json
+import { loadSkills, getConfig, isIntranet, fmtDate } from './store.js';
 
 const CATS = [
   { id: 'all', label: '全部' },
@@ -7,158 +8,114 @@ const CATS = [
   { id: 'doc', label: '文档撰写' },
 ];
 const CAT_LABEL = Object.fromEntries(CATS.map((c) => [c.id, c.label]));
-const PAGE_SIZE = 24;
+const CAT_TAG = { coding: 'primary', ui: 'warning', doc: 'success' };
+const PAGE_SIZE = 12;
 
-const $ = (s) => document.querySelector(s);
-const state = { q: '', cat: 'all', sort: 'new', page: 1 };
-let all = [];
-
-function catOf(s) {
-  return CAT_LABEL[s.category] ? s.category : 'other';
+function boot() {
+  if (!window.Vue) return;
+  const url = new URLSearchParams(location.search);
+  window.addEventListener('error', (e) => { window.__lastErr = e.message + ' @ ' + (e.filename || '') + ':' + e.lineno + ':' + e.colno; });
+  const options = {
+    data() {
+      return {
+        all: [],
+        loading: true,
+        error: '',
+        intranet: false,
+        q: (url.get('q') || '').trim(),
+        cat: CAT_LABEL[url.get('cat')] ? url.get('cat') : 'all',
+        sort: ['new', 'old', 'name'].includes(url.get('sort')) ? url.get('sort') : 'new',
+        page: Math.max(1, parseInt(url.get('page') || '1', 10) || 1),
+        pageSize: PAGE_SIZE,
+        cats: CATS,
+      };
+    },
+    computed: {
+      filtered() {
+        const q = this.q.toLowerCase();
+        let list = this.all.filter((s) => {
+          if (this.cat !== 'all' && s.category !== this.cat) return false;
+          if (!q) return true;
+          return [s.name, s.id, s.description, (s.tags || []).join(' '), s.repo || ''].join(' ').toLowerCase().includes(q);
+        });
+        list = list.slice().sort((a, b) => {
+          if (this.sort === 'name') return String(a.name).localeCompare(String(b.name), 'zh-CN');
+          const da = a.added_at || '';
+          const db = b.added_at || '';
+          return this.sort === 'old' ? da.localeCompare(db) : db.localeCompare(da);
+        });
+        return list;
+      },
+      total() { return this.filtered.length; },
+      pageList() {
+        const start = (this.page - 1) * this.pageSize;
+        const tagType = { coding: 'primary', ui: 'warning', doc: 'success' };
+        return this.filtered.slice(start, start + this.pageSize).map((s) => ({
+          ...s,
+          catLabel: CAT_LABEL[s.category] || '未分类',
+          catType: tagType[s.category] || 'info',
+          added_at: fmtDate(s.added_at),
+        }));
+      },
+      summary() {
+        const name = this.cat === 'all' ? '全部分类' : CAT_LABEL[this.cat];
+        if (this.loading) return '正在读取 skills.json';
+        if (this.q) return `在${name}里找到 ${this.total} 个，关键词「${this.q}」`;
+        return `${name}，共 ${this.total} 个 Skill`;
+      },
+      errorText() { return this.error + '。确认 skills.json 和页面放在同一目录，再用任意静态服务器打开。'; },
+      form() { return { q: this.q, cat: this.cat, sort: this.sort }; },
+      emptyText() {
+        if (this.all.length === 0) return 'skills.json 里还没有数据，先把第一个 Skill 加进来。';
+        return '没有匹配的 Skill，换个关键词或切回全部分类试试。';
+      },
+    },
+    watch: {
+      q() { this.page = 1; this.syncUrl(); },
+      cat() { this.syncUrl(); },
+      sort() { this.syncUrl(); },
+      page() { this.syncUrl(); },
+      filtered() { if (this.page > 1 && this.pageList.length === 0) this.page = 1; },
+    },
+    methods: {
+      fmtDate,
+      catLabel(c) { return CAT_LABEL[c] || '未分类'; },
+      tagType(c) { return CAT_TAG[c] || 'info'; },
+      countOf(id) { return id === 'all' ? this.all.length : this.all.filter((s) => s.category === id).length; },
+      go(p) { this.page = p; window.scrollTo({ top: 0, behavior: 'smooth' }); },
+      onSubmit() { this.page = 1; },
+      reset() { this.q = ''; this.cat = 'all'; this.sort = 'new'; this.page = 1; },
+      syncUrl() {
+        const p = new URLSearchParams();
+        if (this.q) p.set('q', this.q);
+        if (this.cat !== 'all') p.set('cat', this.cat);
+        if (this.sort !== 'new') p.set('sort', this.sort);
+        if (this.page > 1) p.set('page', String(this.page));
+        const qs = p.toString();
+        history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
+      },
+    },
+    async mounted() {
+      await getConfig();
+      this.intranet = isIntranet();
+      try {
+        this.all = await loadSkills();
+      } catch (e) {
+        this.error = e.message || '读取失败';
+      } finally {
+        this.loading = false;
+      }
+    },
+  };
+  const appEl = document.getElementById('app');
+  // 用容器模板做外壳，页面内容放进 page 组件，避免直接把整页 innerHTML 当模板
+  const pageTpl = appEl.innerHTML;
+  appEl.innerHTML = '<page></page>';
+  const page = window.Vue.markRaw(window.Vue.defineComponent({ template: pageTpl, ...options }));
+  const app = window.Vue.createApp({ render() { return window.Vue.h(page); } });
+  app.use(window.ElementPlus);
+  app.mount(appEl);
 }
 
-function readUrl() {
-  const p = new URLSearchParams(location.search);
-  state.q = (p.get('q') || '').trim();
-  state.cat = CAT_LABEL[p.get('cat')] ? p.get('cat') : 'all';
-  state.sort = ['new', 'old', 'name'].includes(p.get('sort')) ? p.get('sort') : 'new';
-  state.page = Math.max(1, parseInt(p.get('page') || '1', 10) || 1);
-}
-
-function writeUrl() {
-  const p = new URLSearchParams();
-  if (state.q) p.set('q', state.q);
-  if (state.cat !== 'all') p.set('cat', state.cat);
-  if (state.sort !== 'new') p.set('sort', state.sort);
-  if (state.page > 1) p.set('page', String(state.page));
-  const qs = p.toString();
-  history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
-}
-
-function renderChips() {
-  const counts = { all: all.length };
-  CATS.forEach((c) => { if (c.id !== 'all') counts[c.id] = 0; });
-  all.forEach((s) => { const k = catOf(s); if (counts[k] != null) counts[k]++; });
-  const box = $('#cats');
-  box.innerHTML = CATS.map((c) => `
-    <label class="seg__opt">
-      <input type="radio" name="cat" value="${c.id}" ${state.cat === c.id ? 'checked' : ''}>
-      <span>${esc(c.label)}<i>${counts[c.id] || 0}</i></span>
-    </label>`).join('');
-  box.querySelectorAll('input').forEach((r) => r.addEventListener('change', () => {
-    state.cat = r.value; state.page = 1; render();
-  }));
-}
-
-function filtered() {
-  const q = state.q.toLowerCase();
-  let list = all.filter((s) => {
-    if (state.cat !== 'all' && catOf(s) !== state.cat) return false;
-    if (!q) return true;
-    return [s.name, s.id, s.description, (s.tags || []).join(' '), s.repo || ''].join(' ').toLowerCase().includes(q);
-  });
-  list.sort((a, b) => {
-    if (state.sort === 'name') return a.name.localeCompare(b.name, 'zh-CN');
-    const da = a.added_at || '';
-    const db = b.added_at || '';
-    return state.sort === 'old' ? da.localeCompare(db) : db.localeCompare(da);
-  });
-  return list;
-}
-
-function row(s) {
-  const cat = CAT_LABEL[s.category] || '未分类';
-  const date = fmtDate(s.added_at);
-  return `<li class="skill-row">
-    <a href="skill.html?id=${encodeURIComponent(s.id)}">
-      <span class="skill-row__name"><span class="skill-name">${esc(s.name)}</span><span class="tag">${esc(cat)}</span></span>
-      <span class="skill-desc">${esc(s.description || '')}</span>
-      <span class="skill-meta">${date ? `<span>${esc(date)}</span>` : ''}${s.author ? `<span>${esc(s.author)}</span>` : ''}</span>
-      <span class="skill-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></span>
-    </a>
-  </li>`;
-}
-
-function renderPager(totalPages) {
-  const box = $('#pager');
-  if (totalPages <= 1) { box.innerHTML = ''; return; }
-  let html = `<button class="pagebtn" type="button" data-page="${state.page - 1}" ${state.page === 1 ? 'disabled' : ''}>上一页</button>`;
-  for (let p = 1; p <= totalPages; p++) {
-    if (totalPages > 9 && p !== 1 && p !== totalPages && Math.abs(p - state.page) > 1) {
-      if (p === 2 || p === totalPages - 1) html += '<span>…</span>';
-      continue;
-    }
-    html += `<button class="pagebtn" type="button" data-page="${p}" ${p === state.page ? 'aria-current="page"' : ''}>${p}</button>`;
-  }
-  html += `<button class="pagebtn" type="button" data-page="${state.page + 1}" ${state.page === totalPages ? 'disabled' : ''}>下一页</button>`;
-  box.innerHTML = html;
-  box.querySelectorAll('button[data-page]').forEach((b) => b.addEventListener('click', () => {
-    state.page = Number(b.dataset.page);
-    render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }));
-}
-
-function render() {
-  writeUrl();
-  const list = filtered();
-  const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-  if (state.page > totalPages) state.page = totalPages;
-  const slice = list.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
-
-  const catName = state.cat === 'all' ? '全部分类' : CAT_LABEL[state.cat];
-  $('#summary').innerHTML = state.q
-    ? `在${esc(catName)}里找到 <strong>${list.length}</strong> 个，关键词「${esc(state.q)}」`
-    : `${esc(catName)}，共 <strong>${list.length}</strong> 个 Skill`;
-
-  const ul = $('#list');
-  ul.innerHTML = slice.map(row).join('');
-  const empty = $('#empty');
-  empty.classList.toggle('is-on', list.length === 0);
-  $('#empty-hint').textContent = all.length === 0
-    ? 'skills.json 里还没有数据，先把第一个 Skill 加进来。'
-    : '换个关键词，或者切回全部分类试试。';
-  renderPager(totalPages);
-}
-
-function bindControls() {
-  const q = $('#q');
-  q.value = state.q;
-  let t;
-  q.addEventListener('input', () => {
-    clearTimeout(t);
-    t = setTimeout(() => { state.q = q.value.trim(); state.page = 1; render(); }, 120);
-  });
-  const sort = $('#sort');
-  sort.value = state.sort;
-  sort.addEventListener('change', () => { state.sort = sort.value; state.page = 1; render(); });
-  $('#reset').addEventListener('click', () => {
-    state.q = ''; state.cat = 'all'; state.sort = 'new'; state.page = 1;
-    q.value = ''; sort.value = 'new';
-    renderChips(); render();
-    q.focus();
-  });
-}
-
-async function boot() {
-  await getConfig();
-  readUrl();
-  if (isIntranet()) {
-    document.querySelectorAll('[data-share-btn]').forEach((a) => { a.hidden = false; });
-    $('#foot-extra').textContent = '内网版支持同事直接上传，提交后会生成合并请求。';
-  }
-  bindControls();
-  const loading = $('#loading'), errBox = $('#error');
-  loading.classList.add('is-on');
-  try {
-    all = await loadSkills();
-    loading.classList.remove('is-on');
-    renderChips();
-    render();
-  } catch (e) {
-    loading.classList.remove('is-on');
-    errBox.classList.add('is-on');
-    errBox.innerHTML = `<h2>数据没读出来</h2><p>${esc(e.message || '')}。确认 skills.json 和页面放在同一目录，再用任意静态服务器打开。</p>`;
-  }
-}
-boot();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();

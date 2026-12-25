@@ -3,46 +3,105 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Skill 详情</title>
+<title>Skill 详情 · Skill 收藏库</title>
 <meta name="description" content="Agent Skill 详情：安装方式、原仓库地址和 README。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@200..500&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-plus@2.9.1/dist/index.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/el-override.css">
 </head>
 <body>
 <a class="skip" href="#main">跳到内容</a>
-
-<header class="topbar">
-  <div class="container topbar__in">
-    <a class="brand" href="index.html"><b>Skill 收藏库</b><span>Agent Skills</span></a>
-    <nav class="topbar__nav" aria-label="主导航">
-      <a class="toplink" href="index.html">列表</a>
-      <a class="btn btn--sm" href="share.html" data-share-btn hidden>分享一个</a>
-    </nav>
-  </div>
-</header>
-
-<main id="main">
-  <div class="container">
-    <p class="crumb"><a href="index.html">列表</a> / <span id="crumb-cat">详情</span></p>
-    <div class="loading" id="loading" role="status" aria-label="加载中"><span></span><span></span><span></span></div>
-    <div id="view"></div>
-    <div class="missing" id="missing" hidden>
-      <h1>找不到这个 Skill</h1>
-      <p>链接里的名字不在 skills.json 中，可能已经被改名或移除。</p>
-      <a class="btn btn--line" href="index.html">回列表</a>
+<div id="app" v-cloak>
+  <header class="topbar">
+    <div class="container topbar__in">
+      <a class="brand" href="index.html"><b>Skill 收藏库</b><span>Agent Skills</span></a>
+      <nav class="topbar__nav" aria-label="主导航">
+        <a class="toplink" href="index.html">列表</a>
+        <a v-if="intranet" class="btn btn--sm" href="share.html">分享一个</a>
+      </nav>
     </div>
-  </div>
-</main>
+  </header>
 
-<footer class="foot">
-  <div class="container foot__in">
-    <span>README 版权归原作者所有。</span>
-    <span>Skill 收藏库</span>
-  </div>
-</footer>
+  <main id="main">
+    <div class="container">
+      <p class="crumb"><a href="index.html">列表</a> / {{ skill ? catLabel(skill.category) : '详情' }}</p>
 
+      <div v-if="loading" class="loading" role="status" aria-label="加载中">
+        <span></span><span></span><span></span>
+      </div>
+
+      <el-result v-else-if="notFound" icon="warning" title="找不到这个 Skill" sub-title="链接里的名字不在 skills.json 中，可能已经被改名或移除。">
+        <template #extra>
+          <el-button type="primary" plain @click="goList">回列表</el-button>
+        </template>
+      </el-result>
+
+      <template v-else-if="skill">
+        <header class="detail">
+          <div class="detail__main">
+            <h1 class="detail__title">{{ skill.name }}</h1>
+            <p class="detail__desc">{{ skill.description }}</p>
+            <div class="detail__facts">
+              <el-tag :type="tagType(skill.category)" effect="plain" round>{{ catLabel(skill.category) }}</el-tag>
+              <el-tag v-for="t in (skill.tags || [])" :key="t" type="info" effect="plain" round>{{ t }}</el-tag>
+              <span v-if="skill.author" class="skill-meta">分享者 {{ skill.author }}</span>
+              <span v-if="skill.added_at" class="skill-meta">收录于 {{ fmtDate(skill.added_at) }}</span>
+            </div>
+          </div>
+          <aside class="detail__side">
+            <section v-if="skill.install" class="panel" aria-labelledby="h-install">
+              <h2 id="h-install">安装方式</h2>
+              <span class="install__label">在项目根目录执行</span>
+              <div class="install__row">
+                <pre class="codeblock">{{ skill.install }}</pre>
+                <el-tooltip :content="copied ? '已复制' : '复制安装命令'" placement="top">
+                  <el-button class="copy-btn" :type="copied ? 'success' : 'default'" circle aria-label="复制安装命令" @click="copyInstall">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+                  </el-button>
+                </el-tooltip>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="h-repo">
+              <h2 id="h-repo">原仓库</h2>
+              <a v-if="skill.repo" class="repo-link" :href="skill.repo" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+                <span>{{ repoSeg(skill.repo) }}</span>
+              </a>
+              <p v-else>作者没有提供原仓库地址。</p>
+            </section>
+
+            <section class="panel" aria-labelledby="h-meta">
+              <h2 id="h-meta">收录信息</h2>
+              <p>编号 {{ skill.id }}<template v-if="skill.added_at">，收录于 {{ fmtDate(skill.added_at) }}</template>。</p>
+            </section>
+          </aside>
+        </header>
+
+        <section class="readme" aria-labelledby="h-readme">
+          <div class="readme__head">
+            <h2 id="h-readme">README</h2>
+            <span>{{ readmeNote }}</span>
+          </div>
+          <div class="readme__body" v-html="readmeHtml"></div>
+        </section>
+      </template>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="container foot__in">
+      <span>README 版权归原作者所有。</span>
+      <span>Skill 收藏库</span>
+    </div>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/element-plus@2.9.1/dist/index.full.min.js"></script>
 <script type="module" src="js/detail.js"></script>
 </body>
 </html>

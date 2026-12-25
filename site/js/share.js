@@ -1,157 +1,175 @@
-import { getConfig, isIntranet, loadSkills, submitSkill, slugify, escapeHtml as esc } from './store.js';
+// 内网上传页：Vue 3 + Element Plus，支持上传 Skill 压缩包
+import { getConfig, isIntranet, loadSkills, submitSkill, slugify } from './store.js';
 
-const $ = (s) => document.querySelector(s);
-const fields = {
-  name: { el: $('#f-name'), help: $('#h-name') },
-  id: { el: $('#f-id'), help: $('#h-id') },
-  category: { el: $('#f-cat'), help: $('#h-cat') },
-  repo: { el: $('#f-repo'), help: $('#h-repo') },
-  description: { el: $('#f-desc'), help: $('#h-desc') },
-  install: { el: $('#f-install'), help: $('#h-install') },
-  tags: { el: $('#f-tags'), help: $('#h-tags') },
-  author: { el: $('#f-author'), help: $('#h-author') },
-  readme: { el: $('#f-readme'), help: $('#h-readme') },
-};
-let existing = [];
-let idTouched = false;
-let prefillId = '';
-const rules = {
-  name: (v) => v ? '' : '给这个 Skill 起个名字。',
-  id: (v) => {
-    if (!v) return '必须有编号，列表和目录都靠它。';
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(v)) return '只能用小写字母、数字和短横线，例如 hallmark。';
-    if (existing.some((s) => s.id === v)) return '这个编号已经被占用了，换一个或补充已有条目。';
-    return '';
-  },
-  category: (v) => v ? '' : '选一个分类。',
-  repo: (v) => {
-    if (!v) return '填一下原仓库地址。';
-    try { const u = new URL(v); if (!/^https?:$/.test(u.protocol)) return '地址需要以 http 或 https 开头。'; } catch (e) { return '地址格式不对，例如 https://github.com/owner/name。'; }
-    return '';
-  },
-  description: (v) => v ? '' : '一句话说清它做什么。',
-  install: (v) => v ? '' : '写一下怎么装，同事才能用起来。',
-};
+const MAX_FILE = 4 * 1024 * 1024;
 
-const DEFAULT_HELP = Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, f.help ? f.help.textContent : '']));
-function defaultHelp(key) {
-  return DEFAULT_HELP[key] || '';
-}
-
-function setError(key, msg) {
-  const f = fields[key];
-  if (!f) return;
-  if (f.help) { f.help.textContent = msg || defaultHelp(key); f.help.dataset.tone = msg ? 'error' : ''; }
-  if (msg) f.el.setAttribute('aria-invalid', 'true'); else f.el.removeAttribute('aria-invalid');
-  if (msg) f.el.setAttribute('aria-describedby', f.help.id);
-}
-
-function validate(key) {
-  if (!rules[key]) return true;
-  const msg = rules[key](fields[key].el.value.trim());
-  setError(key, msg);
-  return !msg;
-}
-
-function bindValidation() {
-  Object.keys(rules).forEach((key) => {
-    const el = fields[key].el;
-    let touched = false;
-    el.addEventListener('blur', () => { touched = true; validate(key); });
-    el.addEventListener('input', () => { if (touched) validate(key); });
-    el.addEventListener('change', () => { if (touched) validate(key); });
-  });
-  fields.name.el.addEventListener('input', () => {
-    if (idTouched || prefillId) return;
-    fields.id.el.value = slugify(fields.name.el.value);
-  });
-  fields.id.el.addEventListener('input', () => { idTouched = true; });
-}
-
-function collect() {
-  const v = (k) => fields[k].el.value.trim();
-  return {
-    entry: {
-      id: v('id'),
-      name: v('name'),
-      category: v('category'),
-      description: v('description'),
-      install: v('install'),
-      repo: v('repo'),
-      tags: v('tags') ? v('tags').split(/[,，、]/).map((s) => s.trim()).filter(Boolean) : [],
-      author: v('author') || undefined,
-      added_at: new Date().toISOString().slice(0, 10),
+function boot() {
+  if (!window.Vue) return;
+  const currentId = new URLSearchParams(location.search).get('id') || '';
+  const app = window.Vue.createApp({
+    data() {
+      const empty = () => ({
+        name: '', id: '', category: '', repo: '', description: '', install: '',
+        readme: '', tags: '', author: '',
+      });
+      const state = {
+        intranet: false, busy: false, submitted: false, submitError: '', mrUrl: '',
+        form: empty(), file: null, idTouched: false, prefillId: '',
+        existing: [],
+        rules: {
+          name: [{ required: true, message: '给这个 Skill 起个名字。', trigger: 'blur' }],
+          id: [
+            { required: true, message: '必须有编号，列表和目录都靠它。', trigger: 'blur' },
+            { pattern: /^[a-z0-9]+(-[a-z0-9]+)*$/, message: '只能用小写字母、数字和短横线，例如 hallmark。', trigger: 'blur' },
+            { validator: (rule, value, cb) => {
+                if (!value) return cb();
+                const match = state.existing.find((s) => s.id === value);
+                if (match && value !== state.prefillId) cb(new Error('这个编号已经被占用了，换一个。'));
+                else cb();
+              }, trigger: 'blur' },
+          ],
+          category: [{ required: true, message: '选一个分类。', trigger: 'change' }],
+          repo: [
+            { required: false, validator: (rule, value, cb) => {
+                if (!value) return cb();
+                try {
+                  const u = new URL(value);
+                  if (!/^https?:$/.test(u.protocol)) return cb(new Error('地址需要以 http 或 https 开头。'));
+                } catch (e) { return cb(new Error('地址格式不对，例如 https://github.com/owner/name。')); }
+                cb();
+              }, trigger: 'blur' },
+          ],
+          description: [{ required: true, message: '一句话说清它做什么。', trigger: 'blur' }],
+          install: [{ required: true, message: '写一下怎么装，同事才能用起来。', trigger: 'blur' }],
+        },
+      };
+      return state;
     },
-    readme: v('readme'),
-  };
-}
-
-async function onSubmit(e) {
-  e.preventDefault();
-  const keys = Object.keys(rules);
-  let firstBad = null;
-  keys.forEach((k) => { if (!validate(k) && !firstBad) firstBad = fields[k].el; });
-  if (firstBad) { firstBad.focus(); return; }
-
-  const payload = collect();
-  const btn = $('#submit-btn');
-  const notice = $('#notice');
-  btn.disabled = true;
-  btn.setAttribute('aria-busy', 'true');
-  btn.textContent = '提交中…';
-  notice.classList.remove('is-on');
-  try {
-    const data = await submitSkill(payload);
-    const mr = data && (data.web_url || data.mr_url || data.url);
-    $('#form-view').hidden = true;
-    const ok = $('#success-view');
-    ok.classList.add('is-on');
-    $('#success-text').innerHTML = mr
-      ? `合并请求已创建：<a href="${esc(mr)}" target="_blank" rel="noopener noreferrer">${esc(mr)}</a>。等管理员合并后，列表里就会出现「${esc(payload.entry.name)}」。`
-      : `「${esc(payload.entry.name)}」已经提交，等管理员合并后就会出现在列表里。`;
-  } catch (err) {
-    notice.classList.add('is-on');
-    notice.innerHTML = `<p><strong>提交没有成功</strong>：${esc(err.message || '网络不通')}。可以稍后重试，或者把内容发给管理员手动添加。</p>`;
-  } finally {
-    btn.disabled = false;
-    btn.removeAttribute('aria-busy');
-    btn.textContent = '提交合并请求';
-  }
-}
-
-async function boot() {
-  await getConfig();
-  if (!isIntranet()) {
-    $('#form-view').hidden = true;
-    $('#static-view').hidden = false;
-    return;
-  }
-  try { existing = await loadSkills(); } catch (e) { existing = []; }
-  bindValidation();
-  $('#share-form').addEventListener('submit', onSubmit);
-  $('#again-btn').addEventListener('click', () => {
-    $('#success-view').classList.remove('is-on');
-    $('#form-view').hidden = false;
-    $('#share-form').reset();
-    Object.keys(rules).forEach((k) => setError(k, ''));
-    fields.name.el.focus();
+    watch: {
+      'form.name'(v) {
+        if (this.idTouched || this.prefillId || !v) return;
+        // 只把英文和数字转成编号；中文等输入法组字阶段不抢焦点
+        if (!/^[a-zA-Z0-9\s._-]+$/.test(v)) return;
+        clearTimeout(this._idTimer);
+        this._idTimer = setTimeout(() => {
+          if (this.idTouched) return;
+          const slug = slugify(v);
+          if (slug) this.form.id = slug;
+        }, 250);
+      },
+      'form.id'(v) {
+        this.idTouched = true;
+        if (this.$refs.formRef && this.form.id) this.$refs.formRef.validateField('id').catch(() => {});
+      },
+    },
+    methods: {
+      goList() { location.href = 'index.html'; },
+      onFileChange(file) {
+        const f = file.raw || file;
+        if (f.size > MAX_FILE) {
+          this.file = null;
+          this.clearUpload();
+          this.$message.error('压缩包超过 20 MB，请精简后再传，或者只填安装方式和原仓库。');
+          return;
+        }
+        this.file = f;
+      },
+      onFileRemove() { this.file = null; },
+      clearUpload() {
+        const up = this.$refs.uploadRef; if (up) up.clearFiles();
+      },
+      readText(f) {
+        return new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => {
+            const dataUrl = String(fr.result || '');
+            resolve(dataUrl.slice(dataUrl.indexOf(',') + 1));
+          };
+          fr.onerror = () => reject(new Error('文件读取失败'));
+          fr.readAsDataURL(f);
+        });
+      },
+      async submit() {
+        window.__submitCalled = (window.__submitCalled || 0) + 1;
+        if (this.busy) return;
+        try { await this.$refs.formRef.validate(); } catch (e) { return; }
+        if (!this.file && !this.form.repo) {
+          this.$message.warning('填一下原仓库地址，或者上传 Skill 压缩包，至少给同事一条拿到的路。');
+          return;
+        }
+        this.busy = true;
+        this.submitError = '';
+        const v = (k) => String(this.form[k] || '').trim();
+        const files = [];
+        if (this.file) {
+          const isZip = /\.zip$/i.test(this.file.name);
+          if (!isZip) {
+            this.busy = false;
+            this.$message.warning('目前只支持 .zip，请把 tar.gz 转成 zip 再传，或者压缩成 zip。');
+            return;
+          }
+          if (this.file.size > 4 * 1024 * 1024) {
+            this.busy = false;
+            this.$message.warning('压缩包超过 4 MB，提交接口暂不支持这么大的文件。先把压缩包发给管理员，或者只填安装方式和原仓库。');
+            return;
+          }
+          files.push({ name: this.file.name, content: await this.readText(this.file), encoding: 'base64' });
+        }
+        const payload = {
+          entry: {
+            id: v('id'), name: v('name'), category: v('category'),
+            description: v('description'), install: v('install'),
+            repo: v('repo') || undefined,
+            tags: v('tags') ? v('tags').split(/[,，、]/).map((s) => s.trim()).filter(Boolean) : [],
+            author: v('author') || undefined,
+            added_at: new Date().toISOString().slice(0, 10),
+          },
+          readme: v('readme'),
+          files,
+        };
+        try {
+          const data = await submitSkill(payload);
+          this.mrUrl = (data && (data.web_url || data.mr_url || data.url)) || '';
+          this.submitted = true;
+        } catch (err) {
+          this.submitError = (err && err.message ? err.message : '网络不通') + '。可以稍后重试，或者把内容发给管理员手动添加。';
+        } finally {
+          this.busy = false;
+        }
+      },
+      again() {
+        const keep = this.form.author;
+        this.form = { name: '', id: '', category: '', repo: '', description: '', install: '', readme: '', tags: '', author: keep };
+        this.file = null; this.idTouched = false; this.submitted = false; this.mrUrl = ''; this.submitError = '';
+        this.clearUpload();
+      },
+      async prefill() {
+        if (!currentId) return;
+        const s = this.existing.find((x) => x.id === currentId);
+        if (!s) return;
+        Object.assign(this.form, {
+          name: s.name || '', id: s.id || '', category: s.category || '', repo: s.repo || '',
+          description: s.description || '', install: s.install || '', tags: (s.tags || []).join('，'),
+          author: s.author || '', readme: '',
+        });
+        this.idTouched = true;
+        this.prefillId = s.id;
+        document.title = `补充 ${s.name} · Skill 收藏库`;
+      },
+    },
+    async mounted() {
+      await getConfig();
+      this.intranet = isIntranet();
+      if (!this.intranet) return;
+      try { this.existing = await loadSkills(); } catch (e) { this.existing = []; }
+      await this.prefill();
+    },
   });
-  const prefill = new URLSearchParams(location.search).get('id');
-  if (prefill) {
-    const s = existing.find((x) => x.id === prefill);
-    if (s) {
-      fields.name.el.value = s.name || '';
-      fields.id.el.value = s.id || '';
-      fields.category.el.value = s.category || '';
-      fields.repo.el.value = s.repo || '';
-      fields.description.el.value = s.description || '';
-      fields.install.el.value = s.install || '';
-      fields.tags.el.value = (s.tags || []).join('，');
-      fields.author.el.value = s.author || '';
-      idTouched = true;
-      prefillId = s.id;
-      document.title = `补充 ${s.name} · Skill 收藏库`;
-    }
-  }
+  app.use(window.ElementPlus);
+  const tpl = document.getElementById('app').innerHTML.replace(/v-cloak/g, '');
+  app.mount('#app');
+  window.__tplLen = tpl.length;
 }
-boot();
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();

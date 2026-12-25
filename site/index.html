@@ -8,60 +8,85 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@200..500&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-plus@2.9.1/dist/index.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/el-override.css">
 </head>
 <body>
 <a class="skip" href="#main">跳到内容</a>
-
-<header class="topbar">
-  <div class="container topbar__in">
-    <a class="brand" href="index.html"><b>Skill 收藏库</b><span>Agent Skills</span></a>
-    <nav class="topbar__nav" aria-label="主导航">
-      <a class="toplink" href="index.html" aria-current="page">列表</a>
-      <a class="btn btn--sm" href="share.html" data-share-btn hidden>分享一个</a>
-    </nav>
-  </div>
-</header>
-
-<main id="main">
-  <div class="container">
-    <form class="controls" role="search" onsubmit="return false">
-      <div class="search">
-        <label class="visually-hidden" for="q">搜索 Skill</label>
-        <div class="search__wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
-          <input class="input" id="q" name="q" type="search" autocomplete="off" placeholder="按名称、描述或标签找">
-        </div>
-      </div>
-      <fieldset class="seg" id="cats" aria-label="按分类筛选"></fieldset>
-      <label class="visually-hidden" for="sort">排序方式</label>
-      <select class="select select--sort" id="sort">
-        <option value="new">最新加入</option>
-        <option value="old">最早加入</option>
-        <option value="name">按名称</option>
-      </select>
-    </form>
-
-    <p class="summary" id="summary" aria-live="polite"></p>
-    <div class="loading" id="loading" role="status" aria-label="加载中"><span></span><span></span><span></span></div>
-    <div class="error-box" id="error" role="alert"></div>
-    <ul class="skills" id="list"></ul>
-    <div class="empty" id="empty">
-      <h2>没有匹配的 Skill</h2>
-      <p id="empty-hint">换个关键词，或者切回全部分类试试。</p>
-      <button class="btn btn--line" type="button" id="reset">清空筛选</button>
+<div id="app" v-cloak>
+  <header class="topbar">
+    <div class="container topbar__in">
+      <a class="brand" href="index.html"><b>Skill 收藏库</b><span>Agent Skills</span></a>
+      <nav class="topbar__nav" aria-label="主导航">
+        <a class="toplink" href="index.html" aria-current="page">列表</a>
+        <a v-if="intranet" class="btn btn--sm" href="share.html">分享一个</a>
+      </nav>
     </div>
-    <nav class="pager" id="pager" aria-label="分页"></nav>
-  </div>
-</main>
+  </header>
 
-<footer class="foot">
-  <div class="container foot__in">
-    <span>数据来自仓库里的 skills.json。</span>
-    <span id="foot-extra"></span>
-  </div>
-</footer>
+  <main id="main">
+    <div class="container">
+      <form class="controls" role="search" @submit.prevent="onSubmit">
+        <div class="search">
+          <el-input id="q" name="q" v-model="q" size="large" clearable placeholder="按名称、描述或标签找" aria-label="搜索 Skill"></el-input>
+        </div>
+        <el-radio-group id="cats" v-model="cat" aria-label="按分类筛选" @change="go(1)">
+          <el-radio-button :value="c.id" v-for="c in cats" :key="c.id">{{ c.label }} ({{ countOf(c.id) }})</el-radio-button>
+        </el-radio-group>
+        <el-select id="sort" v-model="sort" aria-label="排序方式" class="sort-select" @change="go(1)">
+          <el-option value="new" label="最新加入"></el-option>
+          <el-option value="old" label="最早加入"></el-option>
+          <el-option value="name" label="按名称"></el-option>
+        </el-select>
+      </form>
 
+      <p class="summary" id="summary" aria-live="polite">{{ summary }}</p>
+
+      <div v-if="loading" class="loading" role="status" aria-label="加载中">
+        <span></span><span></span><span></span>
+      </div>
+
+
+      <template v-else-if="error">
+        <el-alert type="error" :closable="false" show-icon title="数据没读出来" :description="errorText"></el-alert>
+      </template>
+
+      <template v-else-if="pageList.length === 0">
+        <el-empty id="empty" :description="emptyText"></el-empty>
+      </template>
+
+      <ul v-else class="skills">
+        <li class="skill-row" v-for="s in pageList" :key="s.id">
+          <a :href="'skill.html?id=' + s.id">
+            <span class="skill-row__name">
+              <span class="skill-name">{{ s.name }}</span>
+              <el-tag size="small" effect="plain" round>{{ s.catLabel }}</el-tag>
+            </span>
+            <span class="skill-desc">{{ s.description }}</span>
+            <span class="skill-meta">
+              <span>{{ s.added_at }}</span>
+              <span>{{ s.author }}</span>
+            </span>
+            <span class="skill-go" aria-hidden="true">›</span>
+          </a>
+        </li>
+      </ul>
+
+      <el-pagination class="pager" v-if="!loading && !error && total > pageSize" background layout="prev, pager, next" :total="total" :page-size="pageSize" :current-page="page"></el-pagination>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="container foot__in">
+      <span>数据来自仓库里的 skills.json。</span>
+      <span v-if="intranet">内网版支持同事直接上传，提交后会生成合并请求。</span>
+    </div>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/element-plus@2.9.1/dist/index.full.min.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
