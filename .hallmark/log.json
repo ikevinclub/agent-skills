@@ -15,6 +15,7 @@
     "signature": "README 渲染 + 安装命令一键复制",
     "prompt": "Agent Skill 收藏库：内网分享 + GitHub 纯列表，三个分类，详情页展示安装方式、原仓库、readme",
     "scope": "app",
-    "date": "2026-12-25"
+    "date": "2026-12-25",
+    "components": "Vue 3 + Element Plus"
   }
 ]
